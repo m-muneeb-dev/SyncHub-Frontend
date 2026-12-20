@@ -4,6 +4,7 @@ import { useSelector, useDispatch } from 'react-redux'
 import { ArrowLeft, Calendar, AlertCircle, Edit, Trash2, Home, ChevronRight, Loader2, Share2 } from 'lucide-react'
 import { getTaskByIdAPI } from '../../store/taskAPI'
 import { deleteTask } from '../../store/taskSlice'
+import { joinTaskRoom, leaveTaskRoom } from '../../services/socket'
 import { getUserInitials } from '../../utils/userUtils'
 import EditTask from './EditTask'
 import DeleteTaskModal from '../../components/taskComponents/DeleteTaskModal'
@@ -22,6 +23,14 @@ export default function ViewTask({
 
     const { tasks, isDeleting } = useSelector((state) => state.tasks)
     const { user } = useSelector((state) => state.auth)
+
+    // Join/leave real-time task room while viewing task details
+    useEffect(() => {
+        const activeId = paramTaskId || taskProp?._id || taskProp?.id
+        if (!activeId) return
+        joinTaskRoom(activeId)
+        return () => leaveTaskRoom(activeId)
+    }, [paramTaskId, taskProp])
 
     const [currentTask, setCurrentTask] = useState(taskProp || null)
     const [loading, setLoading] = useState(!taskProp && Boolean(paramTaskId))

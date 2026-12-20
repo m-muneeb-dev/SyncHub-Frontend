@@ -93,6 +93,30 @@ const taskSlice = createSlice({
         clearTaskError: (state) => {
             state.error = null
         },
+        taskCreatedRealtime: (state, action) => {
+            const newTask = action.payload
+            if (!newTask) return
+            const newId = newTask._id || newTask.id
+            const exists = state.tasks.some((t) => (t._id || t.id) === newId)
+            if (!exists) {
+                state.tasks.unshift(newTask)
+            }
+        },
+        taskUpdatedRealtime: (state, action) => {
+            const updated = action.payload
+            if (!updated) return
+            const updatedId = updated._id || updated.id
+            const index = state.tasks.findIndex((t) => (t._id || t.id) === updatedId)
+            if (index !== -1) {
+                state.tasks[index] = { ...state.tasks[index], ...updated }
+            }
+        },
+        taskDeletedRealtime: (state, action) => {
+            const deletedId = action.payload
+            state.tasks = state.tasks.filter(
+                (task) => task._id !== deletedId && task.id !== deletedId
+            )
+        },
     },
 
     extraReducers: (builder) => {
@@ -200,6 +224,11 @@ const taskSlice = createSlice({
     },
 })
 
-export const { clearTaskError } = taskSlice.actions
+export const {
+    clearTaskError,
+    taskCreatedRealtime,
+    taskUpdatedRealtime,
+    taskDeletedRealtime,
+} = taskSlice.actions
 
 export default taskSlice.reducer
