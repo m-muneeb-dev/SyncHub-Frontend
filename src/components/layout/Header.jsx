@@ -1,11 +1,11 @@
-import { Search, Bell, Menu } from 'lucide-react'
+import { Search, Menu } from 'lucide-react'
 import BrandLogo from '../common/BrandLogo'
+import NotificationDropdown from './NotificationDropdown'
 
 export default function Header({
     title = 'Overview',
     searchValue = '',
     onSearch,
-    onNotifications,
     onProfileClick,
     onMenuClick,
     userInitial = 'U',
@@ -52,14 +52,7 @@ export default function Header({
                     />
                 </div>
 
-                <button
-                    type="button"
-                    onClick={onNotifications}
-                    className="cursor-pointer rounded-[6px] p-2 !text-[#41454d] transition hover:bg-[#f8fafc] hover:!text-[#181d26]"
-                    aria-label="Notifications"
-                >
-                    <Bell size={16} />
-                </button>
+                <NotificationDropdown />
 
                 <button
                     type="button"

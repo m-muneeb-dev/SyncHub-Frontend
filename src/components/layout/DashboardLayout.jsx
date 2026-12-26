@@ -70,8 +70,7 @@ export default function DashboardLayout() {
                     title={activeItem}
                     searchValue={searchQuery}
                     onSearch={setSearchQuery}
-                    onNotifications={() => console.log('Notifications')}
-                    onProfileClick={() => console.log('Profile')}
+                    onProfileClick={() => navigate('/settings')}
                     onMenuClick={() => setMobileSidebarOpen(true)}
                     userInitial={userInitials}
                 />

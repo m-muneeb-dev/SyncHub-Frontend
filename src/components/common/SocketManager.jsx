@@ -27,6 +27,7 @@ import {
     friendRequestCancelledRealtime,
     friendRemovedRealtime,
 } from '../../store/friendSlice'
+import { addNotification } from '../../store/notificationSlice'
 
 /**
  * Global Socket.IO lifecycle & Redux synchronization manager.
@@ -77,11 +78,40 @@ export default function SocketManager() {
         const handleSharedTaskAssigned = ({ items }) => {
             if (Array.isArray(items)) {
                 dispatch(sharedTaskAssignedRealtime({ items, currentUserId }))
+                const receivedItems = items.filter((item) => {
+                    const sharerId = item?.shared_by?._id || item?.shared_by?.id || item?.shared_by
+                    return String(sharerId) !== String(currentUserId)
+                })
+                if (receivedItems.length > 0) {
+                    const firstTitle = receivedItems[0]?.task_id?.title
+                    dispatch(
+                        addNotification({
+                            type: 'shared',
+                            title: 'New shared task',
+                            message:
+                                receivedItems.length > 1
+                                    ? `${receivedItems.length} tasks were shared with you.`
+                                    : firstTitle
+                                        ? `"${firstTitle}" was shared with you.`
+                                        : 'A task was shared with you.',
+                            link: '/shared-tasks',
+                        })
+                    )
+                }
             }
         }
         const handleSharedTaskStatusUpdated = ({ sharedTask }) => {
             if (sharedTask) {
                 dispatch(sharedTaskStatusUpdatedRealtime(sharedTask))
+                dispatch(
+                    addNotification({
+                        type: 'shared',
+                        title: 'Shared task updated',
+                        message: `Status updated to "${sharedTask.status || 'updated'}".`,
+                        link: '/shared-tasks',
+                        dedupeKey: `shared-status-${sharedTask._id || sharedTask.id}-${sharedTask.status}`,
+                    })
+                )
             }
         }
         const handleSharedTaskRemoved = ({ sharedTaskId }) => {
@@ -94,6 +124,15 @@ export default function SocketManager() {
         const handleFriendRequestReceived = ({ request, requester }) => {
             if (request) {
                 dispatch(friendRequestReceivedRealtime({ request, requester }))
+                const senderName = requester?.name || requester?.email || 'Someone'
+                dispatch(
+                    addNotification({
+                        type: 'friend',
+                        title: 'New friend request',
+                        message: `${senderName} sent you a friend invitation.`,
+                        link: '/friend-requests',
+                    })
+                )
             }
         }
         const handleFriendRequestSent = ({ request }) => {
@@ -105,6 +144,15 @@ export default function SocketManager() {
             if (request) {
                 dispatch(friendRequestAcceptedRealtime(request))
                 dispatch(fetchFriends())
+                dispatch(
+                    addNotification({
+                        type: 'friend',
+                        title: 'Friend request accepted',
+                        message: 'Your friend invitation was accepted.',
+                        link: '/friends',
+                        dedupeKey: `friend-accept-${request._id || request.id || 'accepted'}`,
+                    })
+                )
             }
         }
         const handleFriendRequestRejected = ({ requestId }) => {

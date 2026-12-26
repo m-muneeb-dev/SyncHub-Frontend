@@ -3,6 +3,7 @@ import authReducer from './authSlice'
 import taskReducer from './taskSlice'
 import friendReducer from './friendSlice'
 import sharedTaskReducer from './sharedTaskSlice'
+import notificationReducer from './notificationSlice'
 import { setStore } from '../services/api'
 
 export const store = configureStore({
@@ -11,6 +12,7 @@ export const store = configureStore({
         tasks: taskReducer,
         friends: friendReducer,
         sharedTasks: sharedTaskReducer,
+        notifications: notificationReducer,
     },
 })
 

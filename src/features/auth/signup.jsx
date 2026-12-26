@@ -26,10 +26,18 @@ export default function Signup() {
     const [errors, setErrors] = useState({})
 
     const handleChange = (e) => {
+        const { name, value } = e.target
         setFormData({
             ...formData,
-            [e.target.name]: e.target.value,
+            [name]: value,
         })
+        if (errors[name] || errors.form) {
+            setErrors((prev) => ({
+                ...prev,
+                [name]: null,
+                form: null,
+            }))
+        }
     }
 
     const handleSubmit = async (e) => {
@@ -38,12 +46,19 @@ export default function Signup() {
         dispatch(clearError())
 
         const { name, email, password, confirmPassword } = formData
-        if (!name || !email || !password || !confirmPassword) {
+        const passwordBytes = new TextEncoder().encode(password).length
+        const complexityRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/
+
+        if (!name.trim() || !email.trim() || !password || !confirmPassword) {
             setErrors({ form: 'All fields are required.' })
             return
         }
-        if (password.length < 8) {
-            setErrors({ password: 'Password must be at least 8 characters.' })
+        if (passwordBytes < 8 || passwordBytes > 72) {
+            setErrors({ password: 'Password must be between 8 and 72 bytes.' })
+            return
+        }
+        if (!complexityRegex.test(password)) {
+            setErrors({ password: 'Password must include uppercase, lowercase, and a number.' })
             return
         }
         if (password !== confirmPassword) {
@@ -152,7 +167,7 @@ export default function Signup() {
                         value={formData.password}
                         onChange={handleChange}
                         error={errors.password}
-                        hint="Must be at least 8 characters."
+                        hint="8–72 bytes with uppercase, lowercase, and at least one number."
                         isPassword
                         required
                     />

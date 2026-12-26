@@ -3,6 +3,8 @@ import { useSelector } from 'react-redux'
 
 import Login from '../features/auth/Login'
 import Signup from '../features/auth/signup'
+import ForgotPassword from '../features/auth/ForgotPassword'
+import ResetPassword from '../features/auth/ResetPassword'
 import ProtectedRoute from './ProtectedRoute'
 import PublicRoute from './PublicRoute'
 
@@ -13,6 +15,8 @@ import ViewTask from '../pages/task/ViewTask'
 import SharedTasksPage from '../pages/sharedTask/SharedTasksPage'
 import FriendsPage from '../pages/friends/friendsPage'
 import FriendRequestsPage from '../pages/friends/FriendRequestsPage'
+import SettingsPage from '../pages/settings/SettingsPage'
+import NotFoundPage from '../pages/notFound/NotFoundPage'
 
 function RootRedirect() {
     const isAuthenticated = useSelector((state) => state.auth.isAuthenticated)
@@ -26,7 +30,11 @@ export default function AppRoutes() {
             <Route element={<PublicRoute />}>
                 <Route path="/login" element={<Login />} />
                 <Route path="/signup" element={<Signup />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
             </Route>
+
+            {/* Always accessible so emailed reset links work regardless of stale session */}
+            <Route path="/reset-password/:token" element={<ResetPassword />} />
 
             {/* Protected Layout Routes */}
             <Route element={<ProtectedRoute />}>
@@ -37,6 +45,7 @@ export default function AppRoutes() {
                     <Route path="/shared-tasks" element={<SharedTasksPage />} />
                     <Route path="/friends" element={<FriendsPage />} />
                     <Route path="/friend-requests" element={<FriendRequestsPage />} />
+                    <Route path="/settings" element={<SettingsPage />} />
                 </Route>
             </Route>
 
@@ -47,10 +56,7 @@ export default function AppRoutes() {
             />
 
             {/* 404 */}
-            <Route
-                path="*"
-                element={<h1 className="p-10 text-center">404 - Page Not Found</h1>}
-            />
+            <Route path="*" element={<NotFoundPage />} />
         </Routes>
     )
 }

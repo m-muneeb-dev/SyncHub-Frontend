@@ -14,17 +14,10 @@ const api = axios.create({
     },
 })
 
-// Attach bearer token if present in localStorage
-api.interceptors.request.use(
-    (config) => {
-        const token = localStorage.getItem('token')
-        if (token) {
-            config.headers.Authorization = `Bearer ${token}`
-        }
-        return config
-    },
-    (error) => Promise.reject(error)
-)
+// Auth relies solely on HttpOnly cookies sent via withCredentials: true
+// (no JWT read from localStorage to mitigate XSS token theft)
+
+const PUBLIC_AUTH_PATHS = ['/auth/signin', '/auth/login', '/auth/signup', '/auth/google']
 
 // Handle 401 Unauthorized responses globally & support AbortController
 api.interceptors.response.use(
@@ -35,9 +28,11 @@ api.interceptors.response.use(
             return Promise.reject(error)
         }
 
-        if (error.response?.status === 401) {
+        const requestUrl = error.config?.url || ''
+        const isPublicAuthRequest = PUBLIC_AUTH_PATHS.some((path) => requestUrl.includes(path))
+
+        if (error.response?.status === 401 && !isPublicAuthRequest) {
             localStorage.removeItem('user')
-            localStorage.removeItem('token')
             if (storeRef) {
                 storeRef.dispatch({ type: 'auth/logout' })
             }
