@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
 
-import { signupAPI, loginAPI, googleLoginAPI, logoutAPI } from './authAPI'
+import { signupAPI, loginAPI, googleLoginAPI, logoutAPI, changePasswordAPI } from './authAPI'
 
 // Get saved user from LocalStorage
 const getSavedUser = () => {
@@ -52,7 +52,6 @@ export const loginUser = createAsyncThunk(
             const response = await loginAPI(credentials, { signal })
 
             const user = response?.user || response
-            const token = response?.token
 
             if (!user?.name || !user?.email) {
                 return rejectWithValue(
@@ -61,10 +60,8 @@ export const loginUser = createAsyncThunk(
             }
 
             localStorage.setItem('user', JSON.stringify(user))
-
-            if (token) {
-                localStorage.setItem('token', token)
-            }
+            // Auth JWT is stored in HttpOnly cookie only (not localStorage)
+            localStorage.removeItem('token')
 
             return response
 
@@ -88,7 +85,6 @@ export const googleLoginUser = createAsyncThunk(
             const response = await googleLoginAPI(credential, { signal })
 
             const user = response?.user || response
-            const token = response?.token
 
             if (!user?.name || !user?.email) {
                 return rejectWithValue(
@@ -97,10 +93,8 @@ export const googleLoginUser = createAsyncThunk(
             }
 
             localStorage.setItem('user', JSON.stringify(user))
-
-            if (token) {
-                localStorage.setItem('token', token)
-            }
+            // Auth JWT is stored in HttpOnly cookie only (not localStorage)
+            localStorage.removeItem('token')
 
             return response
 
@@ -137,6 +131,24 @@ export const logoutUser = createAsyncThunk(
     }
 )
 
+// CHANGE PASSWORD
+export const changePassword = createAsyncThunk(
+    'auth/changePassword',
+    async ({ currentPassword, newPassword }, { rejectWithValue, signal }) => {
+        try {
+            return await changePasswordAPI({ currentPassword, newPassword }, { signal })
+        } catch (error) {
+            if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED') {
+                return rejectWithValue({ isCanceled: true })
+            }
+            return rejectWithValue(
+                error.response?.data?.message ||
+                'Failed to update password. Please try again.'
+            )
+        }
+    }
+)
+
 const authSlice = createSlice({
     name: 'auth',
     initialState,
@@ -148,6 +160,13 @@ const authSlice = createSlice({
 
         clearSignupMessage: (state) => {
             state.signupMessage = null
+        },
+
+        updateUserProfile: (state, action) => {
+            if (state.user) {
+                state.user = { ...state.user, ...action.payload }
+                localStorage.setItem('user', JSON.stringify(state.user))
+            }
         },
 
         logout: (state) => {
@@ -256,6 +275,7 @@ const authSlice = createSlice({
 export const {
     clearError,
     clearSignupMessage,
+    updateUserProfile,
     logout,
 } = authSlice.actions
 

@@ -4,6 +4,7 @@ import { useSelector, useDispatch } from 'react-redux'
 import { ArrowLeft, Calendar, AlertCircle, Edit, Trash2, Home, ChevronRight, Loader2, Share2 } from 'lucide-react'
 import { getTaskByIdAPI } from '../../store/taskAPI'
 import { deleteTask } from '../../store/taskSlice'
+import { joinTaskRoom, leaveTaskRoom } from '../../services/socket'
 import { getUserInitials } from '../../utils/userUtils'
 import EditTask from './EditTask'
 import DeleteTaskModal from '../../components/taskComponents/DeleteTaskModal'
@@ -23,9 +24,19 @@ export default function ViewTask({
     const { tasks, isDeleting } = useSelector((state) => state.tasks)
     const { user } = useSelector((state) => state.auth)
 
-    const [currentTask, setCurrentTask] = useState(taskProp || null)
-    const [loading, setLoading] = useState(!taskProp && Boolean(paramTaskId))
-    const [error, setError] = useState(null)
+    // Join/leave real-time task room while viewing task details
+    useEffect(() => {
+        const activeId = paramTaskId || taskProp?._id || taskProp?.id
+        if (!activeId) return
+        joinTaskRoom(activeId)
+        return () => leaveTaskRoom(activeId)
+    }, [paramTaskId, taskProp])
+
+    const [fetchState, setFetchState] = useState({
+        taskId: null,
+        task: null,
+        error: null,
+    })
 
     // Edit and Delete Modal States
     const [isEditOpen, setIsEditOpen] = useState(false)
@@ -36,52 +47,58 @@ export default function ViewTask({
     const previousPath = location.state?.from || '/tasks'
     const fromLabel = previousPath.includes('dashboard') ? 'Dashboard' : 'My Tasks'
 
-    // Fetch or resolve task
+    // Resolve task from prop or Redux cache before falling back to API fetch
+    const existingTask =
+        taskProp ||
+        (paramTaskId
+            ? tasks.find(
+                  (t) =>
+                      (t._id && t._id === paramTaskId) ||
+                      (t.id && t.id === paramTaskId)
+              ) || null
+            : null)
+
+    // Fetch task from API when not already available via prop or Redux store
     useEffect(() => {
-        if (taskProp) {
-            setCurrentTask(taskProp)
-            return
-        }
+        if (existingTask || !paramTaskId) return
 
-        const taskId = paramTaskId
-        if (!taskId) return
-
-        // First check in Redux tasks list
-        const existingTask = tasks.find(
-            (t) => (t._id && t._id === taskId) || (t.id && t.id === taskId)
-        )
-
-        if (existingTask) {
-            setCurrentTask(existingTask)
-            setLoading(false)
-            return
-        }
-
-        // Otherwise fetch from API with AbortController
         const controller = new AbortController()
-        setLoading(true)
-        setError(null)
 
-        getTaskByIdAPI(taskId, { signal: controller.signal })
+        getTaskByIdAPI(paramTaskId, { signal: controller.signal })
             .then((res) => {
                 const fetched = res.userTask || res.task || res
-                setCurrentTask(fetched)
+                setFetchState({ taskId: paramTaskId, task: fetched, error: null })
             })
             .catch((err) => {
                 if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
                     return
                 }
                 console.error('Failed to load task details:', err)
-                setError(err?.response?.data?.message || 'Failed to load task details')
-            })
-            .finally(() => {
-                setLoading(false)
+                setFetchState({
+                    taskId: paramTaskId,
+                    task: null,
+                    error:
+                        err?.response?.data?.message ||
+                        'Failed to load task details',
+                })
             })
 
         return () => {
             controller.abort()
         }
-    }, [taskProp, paramTaskId, tasks])
+    }, [existingTask, paramTaskId])
+
+    const currentTask =
+        existingTask ||
+        (fetchState.taskId === paramTaskId ? fetchState.task : null)
+    const loading =
+        !existingTask &&
+        Boolean(paramTaskId) &&
+        fetchState.taskId !== paramTaskId
+    const error =
+        !existingTask && fetchState.taskId === paramTaskId
+            ? fetchState.error
+            : null
 
     // Handle Back
     const handleBack = () => {

@@ -162,6 +162,73 @@ const sharedTaskSlice = createSlice({
         clearToast: (state) => {
             state.toast = null
         },
+        sharedTaskAssignedRealtime: (state, action) => {
+            const { items = [], currentUserId } = action.payload || {}
+            let addedForReceiver = false
+            items.forEach((item) => {
+                if (!item || !item._id) return
+                const collabId = item.collaborator?._id || item.collaborator
+                const sharerId = item.shared_by?._id || item.shared_by
+
+                if (collabId && collabId === currentUserId) {
+                    if (!state.received.some((r) => r._id === item._id)) {
+                        state.received.unshift(item)
+                        addedForReceiver = true
+                    }
+                }
+                if (sharerId && sharerId === currentUserId) {
+                    if (!state.sent.some((s) => s._id === item._id)) {
+                        state.sent.unshift(item)
+                    }
+                }
+            })
+            if (addedForReceiver) {
+                state.toast = {
+                    id: Date.now(),
+                    type: 'info',
+                    message: 'New task shared with you.',
+                }
+            }
+        },
+        sharedTaskStatusUpdatedRealtime: (state, action) => {
+            const updated = action.payload
+            if (!updated || !updated._id) return
+            const recIdx = state.received.findIndex((item) => item._id === updated._id)
+            if (recIdx !== -1) {
+                state.received[recIdx] = { ...state.received[recIdx], ...updated }
+            }
+            const sentIdx = state.sent.findIndex((item) => item._id === updated._id)
+            if (sentIdx !== -1) {
+                state.sent[sentIdx] = { ...state.sent[sentIdx], ...updated }
+            }
+        },
+        sharedTaskRemovedRealtime: (state, action) => {
+            const sharedTaskId = action.payload
+            state.received = state.received.filter((item) => item._id !== sharedTaskId)
+            state.sent = state.sent.filter((item) => item._id !== sharedTaskId)
+        },
+        sharedTaskParentUpdatedRealtime: (state, action) => {
+            const updatedTask = action.payload
+            if (!updatedTask || !updatedTask._id) return
+            const syncList = (list) => {
+                list.forEach((item) => {
+                    if (item.task_id && typeof item.task_id === 'object' && item.task_id._id === updatedTask._id) {
+                        item.task_id = { ...item.task_id, ...updatedTask }
+                    }
+                })
+            }
+            syncList(state.received)
+            syncList(state.sent)
+        },
+        sharedTaskParentDeletedRealtime: (state, action) => {
+            const taskId = action.payload
+            state.received = state.received.filter(
+                (item) => (item.task_id?._id || item.task_id) !== taskId
+            )
+            state.sent = state.sent.filter(
+                (item) => (item.task_id?._id || item.task_id) !== taskId
+            )
+        },
     },
     extraReducers: (builder) => {
         builder
@@ -308,7 +375,16 @@ const sharedTaskSlice = createSlice({
     },
 })
 
-export const { clearSharedTaskError, resetShareState, showToast, clearToast } =
-    sharedTaskSlice.actions
+export const {
+    clearSharedTaskError,
+    resetShareState,
+    showToast,
+    clearToast,
+    sharedTaskAssignedRealtime,
+    sharedTaskStatusUpdatedRealtime,
+    sharedTaskRemovedRealtime,
+    sharedTaskParentUpdatedRealtime,
+    sharedTaskParentDeletedRealtime,
+} = sharedTaskSlice.actions
 
 export default sharedTaskSlice.reducer

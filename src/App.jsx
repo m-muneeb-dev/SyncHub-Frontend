@@ -1,5 +1,11 @@
 import AppRoutes from './routes/AppRoutes'
+import SocketManager from './components/common/SocketManager'
 
 export default function App() {
-  return <AppRoutes />
+  return (
+    <>
+      <SocketManager />
+      <AppRoutes />
+    </>
+  )
 }

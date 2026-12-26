@@ -61,8 +61,12 @@ export default function Login() {
         })
       ).unwrap()
 
-      const from = location.state?.from?.pathname || '/dashboard'
-      navigate(from, { replace: true })
+      const rawFrom = location.state?.from?.pathname
+      const safeFrom =
+        typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+          ? rawFrom
+          : '/dashboard'
+      navigate(safeFrom, { replace: true })
     } catch (error) {
       // Error is already stored in Redux.
       console.error('Login failed:', error)
@@ -133,6 +137,14 @@ export default function Login() {
           {/* Password */}
           <FormField
             label="Password"
+            labelAction={
+              <Link
+                to="/forgot-password"
+                className="!font-medium !text-[#1b61c9] transition hover:!text-[#1a3866]"
+              >
+                Forgot password?
+              </Link>
+            }
             type="password"
             name="password"
             autoComplete="current-password"

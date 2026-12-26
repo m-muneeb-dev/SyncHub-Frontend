@@ -170,6 +170,48 @@ const friendSlice = createSlice({
             state.sendSuccess = false
             state.sendError = null
         },
+        friendRequestReceivedRealtime: (state, action) => {
+            const { request, requester } = action.payload || {}
+            if (!request) return
+            const reqId = request._id || request.id
+            const exists = state.requests.some((r) => (r._id || r.id) === reqId)
+            if (!exists) {
+                state.requests.unshift({
+                    ...request,
+                    requester: requester || request.requester,
+                })
+            }
+        },
+        friendRequestSentRealtime: (state, action) => {
+            const request = action.payload
+            if (!request) return
+            const reqId = request._id || request.id
+            const exists = state.sentRequests.some((r) => (r._id || r.id) === reqId)
+            if (!exists) {
+                state.sentRequests.unshift(request)
+            }
+        },
+        friendRequestAcceptedRealtime: (state, action) => {
+            const request = action.payload
+            const reqId = request?._id || request?.id
+            if (!reqId) return
+            state.requests = state.requests.filter((r) => (r._id || r.id) !== reqId)
+            state.sentRequests = state.sentRequests.filter((r) => (r._id || r.id) !== reqId)
+        },
+        friendRequestRejectedRealtime: (state, action) => {
+            const reqId = action.payload
+            state.requests = state.requests.filter((r) => (r._id || r.id) !== reqId)
+            state.sentRequests = state.sentRequests.filter((r) => (r._id || r.id) !== reqId)
+        },
+        friendRequestCancelledRealtime: (state, action) => {
+            const reqId = action.payload
+            state.requests = state.requests.filter((r) => (r._id || r.id) !== reqId)
+            state.sentRequests = state.sentRequests.filter((r) => (r._id || r.id) !== reqId)
+        },
+        friendRemovedRealtime: (state, action) => {
+            const friendId = action.payload
+            state.list = state.list.filter((f) => (f._id || f.id) !== friendId)
+        },
     },
     extraReducers: (builder) => {
         builder
@@ -301,6 +343,14 @@ const friendSlice = createSlice({
     },
 })
 
-export const { resetSendState } = friendSlice.actions
+export const {
+    resetSendState,
+    friendRequestReceivedRealtime,
+    friendRequestSentRealtime,
+    friendRequestAcceptedRealtime,
+    friendRequestRejectedRealtime,
+    friendRequestCancelledRealtime,
+    friendRemovedRealtime,
+} = friendSlice.actions
 export default friendSlice.reducer
 

@@ -5,23 +5,27 @@ import { sendFriendRequest, resetSendState } from '../../store/friendSlice'
 
 export default function ConnectFriendModal({ isOpen, onClose }) {
     const dispatch = useDispatch()
+
+    // Reset Redux send state when modal closes
+    useEffect(() => {
+        if (!isOpen) {
+            dispatch(resetSendState())
+        }
+    }, [isOpen, dispatch])
+
+    if (!isOpen) return null
+
+    return <ConnectFriendModalContent onClose={onClose} />
+}
+
+function ConnectFriendModalContent({ onClose }) {
+    const dispatch = useDispatch()
     const [email, setEmail] = useState('')
     const [localError, setLocalError] = useState('')
 
     const { sendLoading, sendSuccess, sendError } = useSelector(
         (state) => state.friends
     )
-
-    // Reset when modal closes or opens
-    useEffect(() => {
-        if (!isOpen) {
-            setEmail('')
-            setLocalError('')
-            dispatch(resetSendState())
-        }
-    }, [isOpen, dispatch])
-
-    if (!isOpen) return null
 
     const handleClose = () => {
         setEmail('')

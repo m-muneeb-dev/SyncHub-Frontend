@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Trash2, X, Loader2 } from 'lucide-react'
 
 export default function DeleteTaskModal({
@@ -8,15 +8,28 @@ export default function DeleteTaskModal({
     onConfirm,
     isDeleting = false,
 }) {
-    const [isChecked, setIsChecked] = useState(false)
-
-    useEffect(() => {
-        if (isOpen) {
-            setIsChecked(false)
-        }
-    }, [isOpen, task])
-
     if (!isOpen || !task) return null
+
+    const taskKey = task._id || task.id || task.title || 'delete-task'
+
+    return (
+        <DeleteTaskModalContent
+            key={taskKey}
+            task={task}
+            onClose={onClose}
+            onConfirm={onConfirm}
+            isDeleting={isDeleting}
+        />
+    )
+}
+
+function DeleteTaskModalContent({
+    task,
+    onClose,
+    onConfirm,
+    isDeleting = false,
+}) {
+    const [isChecked, setIsChecked] = useState(false)
 
     // Reset checkbox state when modal closes or opens
     const handleClose = () => {

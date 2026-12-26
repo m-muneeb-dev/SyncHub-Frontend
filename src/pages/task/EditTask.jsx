@@ -4,50 +4,50 @@ import { X, Calendar as CalendarIcon, Loader2, Check } from 'lucide-react';
 import DatePicker from '../../components/taskComponents/DatePicker.jsx';
 import { updateTask } from '../../store/taskSlice.js';
 
+const formatInitialDueDate = (rawDueDate) => {
+  if (!rawDueDate) return '';
+  const d = new Date(rawDueDate);
+  if (!isNaN(d.getTime())) {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return rawDueDate;
+};
+
 export default function EditTask({
   isOpen = false,
   task = null,
   onClose,
-  onTaskUpdated,
-  onDeleteTask,
   onDelete,
 }) {
+  if (!isOpen || !task) return null;
+
+  return (
+    <EditTaskForm
+      key={task._id || task.id || 'edit-task'}
+      task={task}
+      onClose={onClose}
+      onDelete={onDelete}
+    />
+  );
+}
+
+function EditTaskForm({ task, onClose, onDelete }) {
   const dispatch = useDispatch();
   const { isUpdating } = useSelector((state) => state.tasks);
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState('high');
-  const [dueDate, setDueDate] = useState('');
+  const [title, setTitle] = useState(task.title || '');
+  const [description, setDescription] = useState(task.description || '');
+  const [priority, setPriority] = useState(
+    task.priority ? task.priority.toLowerCase() : 'high'
+  );
+  const [dueDate, setDueDate] = useState(() => formatInitialDueDate(task.dueDate));
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [error, setError] = useState('');
 
   const datePickerRef = useRef(null);
-
-  // Sync state when task prop changes
-  useEffect(() => {
-    if (task) {
-      setTitle(task.title || '');
-      setDescription(task.description || '');
-      setPriority(task.priority ? task.priority.toLowerCase() : 'high');
-
-      if (task.dueDate) {
-        const d = new Date(task.dueDate);
-        if (!isNaN(d.getTime())) {
-          const year = d.getFullYear();
-          const month = String(d.getMonth() + 1).padStart(2, '0');
-          const day = String(d.getDate()).padStart(2, '0');
-          setDueDate(`${year}-${month}-${day}`);
-        } else {
-          setDueDate(task.dueDate);
-        }
-      } else {
-        setDueDate('');
-      }
-      setError('');
-      setIsDatePickerOpen(false);
-    }
-  }, [task]);
 
   // Close DatePicker when clicking outside
   useEffect(() => {
@@ -63,8 +63,6 @@ export default function EditTask({
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isDatePickerOpen]);
-
-  if (!isOpen || !task) return null;
 
   // Format short ID like #task-8f92
   const taskId = task._id;
