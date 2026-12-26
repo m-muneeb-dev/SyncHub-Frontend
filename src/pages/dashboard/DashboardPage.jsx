@@ -29,11 +29,9 @@ export default function DashboardPage() {
   const [taskToDelete, setTaskToDelete] = useState(null);
   const [friendToRemove, setFriendToRemove] = useState(null);
 
-  // Refs for positioning dropdowns/datepickers outside overflow containers
+  // Refs for detecting outside clicks on dropdown/datepicker toggle buttons
   const dropdownBtnRefs = useRef({});
   const dateBtnRefs = useRef({});
-  const [dropdownPos, setDropdownPos] = useState(null);
-  const [datePickerPos, setDatePickerPos] = useState(null);
 
   // Redux state
   const { user } = useSelector((state) => state.auth);
@@ -107,7 +105,6 @@ export default function DashboardPage() {
         );
         if (!clickedBtn) {
           setOpenDropdownId(null);
-          setDropdownPos(null);
         }
       }
       if (
@@ -120,7 +117,6 @@ export default function DashboardPage() {
         );
         if (!clickedBtn) {
           setOpenDatePickerId(null);
-          setDatePickerPos(null);
         }
       }
     };
@@ -155,58 +151,27 @@ export default function DashboardPage() {
 
   // DatePicker
   const handleDatePicker = (taskId) => {
-    if (openDatePickerId === taskId) {
-      setOpenDatePickerId(null);
-      setDatePickerPos(null);
-    } else {
-      const btn = dateBtnRefs.current[taskId];
-      if (btn) {
-        const rect = btn.getBoundingClientRect();
-        setDatePickerPos({
-          top: rect.bottom + 4 + window.scrollY,
-          right: window.innerWidth - rect.right,
-        });
-      }
-      setOpenDatePickerId(taskId);
-    }
+    setOpenDatePickerId((prev) => (prev === taskId ? null : taskId));
     setOpenDropdownId(null);
-    setDropdownPos(null);
   };
 
   const handleDateChange = () => {
     setOpenDatePickerId(null);
-    setDatePickerPos(null);
   };
 
   // Task Dropdown
   const handleDropdown = (taskId) => {
-    if (openDropdownId === taskId) {
-      setOpenDropdownId(null);
-      setDropdownPos(null);
-    } else {
-      const btn = dropdownBtnRefs.current[taskId];
-      if (btn) {
-        const rect = btn.getBoundingClientRect();
-        setDropdownPos({
-          top: rect.bottom + 4 + window.scrollY,
-          right: window.innerWidth - rect.right,
-        });
-      }
-      setOpenDropdownId(taskId);
-    }
+    setOpenDropdownId((prev) => (prev === taskId ? null : taskId));
     setOpenDatePickerId(null);
-    setDatePickerPos(null);
   };
 
   const handleEditTask = (task) => {
     setOpenDropdownId(null);
-    setDropdownPos(null);
     setTaskToEdit(task);
   };
 
   const handleViewTask = (task) => {
     setOpenDropdownId(null);
-    setDropdownPos(null);
     const taskId = task._id || task.id;
     if (taskId) {
       navigate(`/tasks/${taskId}`, { state: { from: "/dashboard" } });
@@ -216,7 +181,6 @@ export default function DashboardPage() {
   // Trigger Delete confirmation modal for task
   const handleDeleteTaskClick = (taskOrId) => {
     setOpenDropdownId(null);
-    setDropdownPos(null);
 
     const idToFind = typeof taskOrId === "string" ? taskOrId : openDropdownId;
     const taskObj = typeof taskOrId === "object" && taskOrId !== null
@@ -525,7 +489,6 @@ export default function DashboardPage() {
                                 task={task}
                                 onShare={() => {
                                   setOpenDropdownId(null);
-                                  setDropdownPos(null);
                                   setTaskToShare(task);
                                 }}
                                 onEdit={() => handleEditTask(task)}
@@ -533,7 +496,6 @@ export default function DashboardPage() {
                                 onDelete={() => handleDeleteTaskClick(task)}
                                 onClose={() => {
                                   setOpenDropdownId(null);
-                                  setDropdownPos(null);
                                 }}
                               />
                             </div>

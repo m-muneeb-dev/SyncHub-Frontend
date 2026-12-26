@@ -1,25 +1,38 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
+const parseValidDate = (val) => {
+    if (!val) return null
+    const parsed = new Date(val)
+    return isNaN(parsed.getTime()) ? null : parsed
+}
+
+const getValueKey = (val) => {
+    if (val instanceof Date) {
+        const time = val.getTime()
+        return isNaN(time) ? 'invalid-date' : time
+    }
+    return val ?? ''
+}
+
 export default function DatePicker({ value, onChange }) {
+    const valueKey = getValueKey(value)
+    const [prevValueKey, setPrevValueKey] = useState(valueKey)
+    const [currentMonth, setCurrentMonth] = useState(() => parseValidDate(value) || new Date())
+    const [selectedDate, setSelectedDate] = useState(() => parseValidDate(value))
 
-    const initialDate = value ? new Date(value) : new Date()
-
-    const [currentMonth, setCurrentMonth] = useState(initialDate)
-    const [selectedDate, setSelectedDate] = useState(initialDate)
-
-    useEffect(() => {
+    if (valueKey !== prevValueKey) {
+        setPrevValueKey(valueKey)
         if (value) {
-            const date = new Date(value)
-
-            if (!isNaN(date.getTime())) {
+            const date = parseValidDate(value)
+            if (date) {
                 setSelectedDate(date)
                 setCurrentMonth(date)
             }
         } else {
             setSelectedDate(null)
         }
-    }, [value])
+    }
 
     const today = new Date()
 
