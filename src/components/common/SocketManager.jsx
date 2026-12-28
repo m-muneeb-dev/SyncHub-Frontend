@@ -35,7 +35,7 @@ import { addNotification } from '../../store/notificationSlice'
  */
 export default function SocketManager() {
     const dispatch = useDispatch()
-    const { isAuthenticated, user } = useSelector((state) => state.auth)
+    const { isAuthenticated, user, credentialVersion } = useSelector((state) => state.auth)
     const currentUserId = user?.id || user?._id
     const hasConnectedOnce = useRef(false)
 
@@ -208,7 +208,7 @@ export default function SocketManager() {
 
             disconnectSocket()
         }
-    }, [isAuthenticated, currentUserId, dispatch])
+    }, [isAuthenticated, currentUserId, credentialVersion, dispatch])
 
     return null
 }

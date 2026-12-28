@@ -14,9 +14,56 @@ const getSavedUser = () => {
 
 const savedUser = getSavedUser()
 
+// Monotonic counter incremented on logout and accepted login transitions so
+// in-flight password-change responses cannot overwrite ended or newer sessions.
+let sessionVersion = 0
+
+const removeStoredKey = (key) => {
+    try {
+        localStorage.removeItem(key)
+    } catch {
+        // Ignore storage access errors
+    }
+}
+
+const persistAuthToken = (token) => {
+    if (!token) {
+        removeStoredKey('token')
+        return { sessionUpdated: false, sessionPersistenceFailed: false }
+    }
+
+    try {
+        localStorage.setItem('token', token)
+        return { sessionUpdated: true, sessionPersistenceFailed: false }
+    } catch {
+        removeStoredKey('token')
+        return { sessionUpdated: false, sessionPersistenceFailed: true }
+    }
+}
+
+const persistLoginSession = (user, response) => {
+    sessionVersion += 1
+    try {
+        localStorage.setItem('user', JSON.stringify(user))
+    } catch {
+        // Keep Redux session valid even if browser storage is full or unavailable
+    }
+
+    const { sessionUpdated, sessionPersistenceFailed } = persistAuthToken(response?.token)
+    const data = response && typeof response === 'object' ? response : {}
+
+    return {
+        ...data,
+        sessionUpdated,
+        sessionPersistenceFailed,
+    }
+}
+
 const initialState = {
     user: savedUser,
     isAuthenticated: Boolean(savedUser),
+    credentialVersion: 0,
+    sessionPersistenceFailed: false,
 
     isCheckingAuth: false,
     isLoading: false,
@@ -59,12 +106,7 @@ export const loginUser = createAsyncThunk(
                 )
             }
 
-            localStorage.setItem('user', JSON.stringify(user))
-            if (response?.token) {
-                localStorage.setItem('token', response.token)
-            }
-
-            return response
+            return persistLoginSession(user, response)
 
         } catch (error) {
             if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED') {
@@ -93,12 +135,7 @@ export const googleLoginUser = createAsyncThunk(
                 )
             }
 
-            localStorage.setItem('user', JSON.stringify(user))
-            if (response?.token) {
-                localStorage.setItem('token', response.token)
-            }
-
-            return response
+            return persistLoginSession(user, response)
 
         } catch (error) {
             if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED') {
@@ -116,6 +153,7 @@ export const googleLoginUser = createAsyncThunk(
 export const logoutUser = createAsyncThunk(
     'auth/logout',
     async (_, { rejectWithValue, signal }) => {
+        sessionVersion += 1
         try {
             return await logoutAPI({ signal })
         } catch (error) {
@@ -127,8 +165,8 @@ export const logoutUser = createAsyncThunk(
                 'Logout failed. Please try again.'
             )
         } finally {
-            localStorage.removeItem('user')
-            localStorage.removeItem('token')
+            removeStoredKey('user')
+            removeStoredKey('token')
         }
     }
 )
@@ -136,13 +174,35 @@ export const logoutUser = createAsyncThunk(
 // CHANGE PASSWORD
 export const changePassword = createAsyncThunk(
     'auth/changePassword',
-    async ({ currentPassword, newPassword }, { rejectWithValue, signal }) => {
+    async ({ currentPassword, newPassword }, { getState, rejectWithValue, signal }) => {
+        const requestSessionVersion = sessionVersion
         try {
             const response = await changePasswordAPI({ currentPassword, newPassword }, { signal })
-            if (response?.token) {
-                localStorage.setItem('token', response.token)
+            const data = response && typeof response === 'object' ? response : {}
+            const isCurrentSession =
+                requestSessionVersion === sessionVersion &&
+                !signal.aborted &&
+                Boolean(getState().auth.isAuthenticated)
+
+            if (!isCurrentSession) {
+                return {
+                    ...data,
+                    sessionUpdated: false,
+                    sessionPersistenceFailed: false,
+                    sessionStale: true,
+                }
             }
-            return response
+
+            const { sessionUpdated, sessionPersistenceFailed } = data.token
+                ? persistAuthToken(data.token)
+                : { sessionUpdated: false, sessionPersistenceFailed: false }
+
+            return {
+                ...data,
+                sessionUpdated,
+                sessionPersistenceFailed,
+                sessionStale: false,
+            }
         } catch (error) {
             if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED') {
                 return rejectWithValue({ isCanceled: true })
@@ -176,14 +236,17 @@ const authSlice = createSlice({
         },
 
         logout: (state) => {
+            sessionVersion += 1
             state.user = null
             state.isAuthenticated = false
+            state.credentialVersion += 1
+            state.sessionPersistenceFailed = false
             state.isLoggingOut = false
             state.error = null
             state.signupMessage = null
 
-            localStorage.removeItem('user')
-            localStorage.removeItem('token')
+            removeStoredKey('user')
+            removeStoredKey('token')
         },
     },
 
@@ -215,6 +278,7 @@ const authSlice = createSlice({
             // LOGIN
             .addCase(loginUser.pending, (state) => {
                 state.isLoading = true
+                state.sessionPersistenceFailed = false
                 state.error = null
             })
 
@@ -222,6 +286,8 @@ const authSlice = createSlice({
                 state.isLoading = false
                 state.user = action.payload?.user || action.payload
                 state.isAuthenticated = true
+                state.credentialVersion += 1
+                state.sessionPersistenceFailed = Boolean(action.payload?.sessionPersistenceFailed)
                 state.error = null
             })
 
@@ -235,6 +301,7 @@ const authSlice = createSlice({
             // GOOGLE LOGIN
             .addCase(googleLoginUser.pending, (state) => {
                 state.isLoading = true
+                state.sessionPersistenceFailed = false
                 state.error = null
             })
 
@@ -242,6 +309,8 @@ const authSlice = createSlice({
                 state.isLoading = false
                 state.user = action.payload?.user || action.payload
                 state.isAuthenticated = true
+                state.credentialVersion += 1
+                state.sessionPersistenceFailed = Boolean(action.payload?.sessionPersistenceFailed)
                 state.error = null
             })
 
@@ -262,6 +331,8 @@ const authSlice = createSlice({
                 state.isLoggingOut = false
                 state.user = null
                 state.isAuthenticated = false
+                state.credentialVersion += 1
+                state.sessionPersistenceFailed = false
                 state.error = null
                 state.signupMessage = null
             })
@@ -270,10 +341,23 @@ const authSlice = createSlice({
                 state.isLoggingOut = false
                 state.user = null
                 state.isAuthenticated = false
+                state.credentialVersion += 1
+                state.sessionPersistenceFailed = false
                 if (!action.payload?.isCanceled && !action.meta?.aborted) {
                     state.error = action.payload
                 }
                 state.signupMessage = null
+            })
+
+            // CHANGE PASSWORD
+            .addCase(changePassword.fulfilled, (state, action) => {
+                if (action.payload?.sessionUpdated) {
+                    state.credentialVersion += 1
+                    state.sessionPersistenceFailed = false
+                } else if (action.payload?.sessionPersistenceFailed) {
+                    state.credentialVersion += 1
+                    state.sessionPersistenceFailed = true
+                }
             })
     },
 })
