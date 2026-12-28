@@ -14,8 +14,17 @@ const api = axios.create({
     },
 })
 
-// Auth relies solely on HttpOnly cookies sent via withCredentials: true
-// (no JWT read from localStorage to mitigate XSS token theft)
+// Attach Bearer token as fallback when browsers block cross-origin HttpOnly cookies
+api.interceptors.request.use(
+    (config) => {
+        const token = localStorage.getItem('token')
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`
+        }
+        return config
+    },
+    (error) => Promise.reject(error)
+)
 
 const PUBLIC_AUTH_PATHS = ['/auth/signin', '/auth/login', '/auth/signup', '/auth/google']
 

@@ -60,8 +60,9 @@ export const loginUser = createAsyncThunk(
             }
 
             localStorage.setItem('user', JSON.stringify(user))
-            // Auth JWT is stored in HttpOnly cookie only (not localStorage)
-            localStorage.removeItem('token')
+            if (response?.token) {
+                localStorage.setItem('token', response.token)
+            }
 
             return response
 
@@ -93,8 +94,9 @@ export const googleLoginUser = createAsyncThunk(
             }
 
             localStorage.setItem('user', JSON.stringify(user))
-            // Auth JWT is stored in HttpOnly cookie only (not localStorage)
-            localStorage.removeItem('token')
+            if (response?.token) {
+                localStorage.setItem('token', response.token)
+            }
 
             return response
 
@@ -136,7 +138,11 @@ export const changePassword = createAsyncThunk(
     'auth/changePassword',
     async ({ currentPassword, newPassword }, { rejectWithValue, signal }) => {
         try {
-            return await changePasswordAPI({ currentPassword, newPassword }, { signal })
+            const response = await changePasswordAPI({ currentPassword, newPassword }, { signal })
+            if (response?.token) {
+                localStorage.setItem('token', response.token)
+            }
+            return response
         } catch (error) {
             if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED') {
                 return rejectWithValue({ isCanceled: true })
