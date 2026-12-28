@@ -270,13 +270,16 @@ const notificationSlice = createSlice({
             )
             .addMatcher(
                 (action) => action.type === 'auth/changePassword/fulfilled',
-                (state) => {
+                (state, action) => {
+                    if (action.payload?.sessionStale) return
                     pushEntry(
                         state,
                         createEntry({
                             type: 'settings',
                             title: 'Password updated',
-                            message: 'Your account password was changed successfully.',
+                            message: action.payload?.sessionPersistenceFailed
+                                ? 'Your account password was changed. Please sign in again to refresh your session.'
+                                : 'Your account password was changed successfully.',
                             link: '/settings',
                         })
                     )

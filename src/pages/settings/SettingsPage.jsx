@@ -134,6 +134,7 @@ function SectionCard({ title, description, children, danger = false, footer }) {
 function StatusBanner({ status, onDismiss }) {
     if (!status) return null
     const isError = status.type === 'error'
+    const isWarning = status.type === 'warning'
 
     return (
         <div
@@ -141,12 +142,16 @@ function StatusBanner({ status, onDismiss }) {
             className={`flex items-start justify-between gap-3 rounded-[10px] border px-3.5 py-2.5 !text-xs ${
                 isError
                     ? 'border-[#aa2d00]/30 bg-[#aa2d00]/10 text-[#aa2d00]'
-                    : 'border-[#39bf45]/40 bg-[#39bf45]/10 text-[#006400]'
+                    : isWarning
+                        ? 'border-amber-400/50 bg-amber-50 text-amber-900'
+                        : 'border-[#39bf45]/40 bg-[#39bf45]/10 text-[#006400]'
             }`}
         >
             <div className="flex items-center gap-2 min-w-0">
                 {isError ? (
                     <AlertCircle size={15} className="shrink-0" />
+                ) : isWarning ? (
+                    <AlertTriangle size={15} className="shrink-0" />
                 ) : (
                     <CheckCircle2 size={15} className="shrink-0" />
                 )}
@@ -336,11 +341,21 @@ export default function SettingsPage() {
                     newPassword: passwordForm.newPassword,
                 })
             ).unwrap()
+            if (res?.sessionStale) return
             setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
-            setStatusBanner({
-                type: 'success',
-                message: res?.message || 'Password updated successfully.',
-            })
+            if (res?.sessionPersistenceFailed) {
+                setStatusBanner({
+                    type: 'warning',
+                    message: res?.message
+                        ? `${res.message} Your browser could not save the new session; please sign in again.`
+                        : 'Password updated, but your browser could not save the new session. Please sign in again.',
+                })
+            } else {
+                setStatusBanner({
+                    type: 'success',
+                    message: res?.message || 'Password updated successfully.',
+                })
+            }
         } catch (err) {
             if (!err?.isCanceled) {
                 setStatusBanner({

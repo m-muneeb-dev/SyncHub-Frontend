@@ -1,38 +1,41 @@
-# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-language: "en-US"
-early_access: false
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v3.json
+version: 3
+language: en-US
+inheritance: false
+
 reviews:
-  profile: "chill"
-  request_changes_workflow: false
-  high_level_summary: true
-  poem: false
-  review_status: true
-  collapse_walkthrough: false
+  behavior:
+    profile: chill # "quiet" | "chill" | "assertive"
+    # Focus CodeRabbit reviews on application code and UI logic.
+    # Skip CI/CD workflow definitions, tests, build output, lockfiles, and docs.
+    path_filters:
+      - "!**/.github/workflows/**"
+      - "!**/tests/**"
+      - "!**/__tests__/**"
+      - "!**/*.test.js"
+      - "!**/*.test.jsx"
+      - "!**/*.spec.js"
+      - "!**/*.spec.jsx"
+      - "!**/dist/**"
+      - "!**/package-lock.json"
+      - "!**/*.md"
+
   auto_review:
     enabled: true
     drafts: false
+    incremental_review: true
     base_branches:
-      - "main"
-  path_instructions:
-    - path: "src/**"
-      instructions: |
-        Review for React 19 and Vite best practices, including:
-        - Broken hooks, stale closures, or missing/incorrect useEffect dependencies.
-        - Unnecessary re-renders, unstable object/function references, or heavy work inside render paths.
-        - WebSocket/Socket.io listener cleanup, duplicate subscriptions, and reconnect safety.
-        - Exposed secrets or misused client-side environment variables (`VITE_*` and `BACKEND_*`, since vite.config.js sets `envPrefix: ['VITE_', 'BACKEND_']`).
-        - Missing or inconsistent error, empty, and loading state handling in UI flows and async requests.
-    - path: ".github/workflows/**"
-      instructions: |
-        Verify GitHub Actions security and correctness:
-        - Follow least-privilege `permissions` and avoid script injection from untrusted event data or direct secret interpolation in `run:` blocks.
-        - Confirm deployment jobs run strictly on `workflow_dispatch` only and depend on CI passing.
-        - Check secret handling (no echoed/leaked secrets, fail-fast checks for missing required secrets).
-    - path: "vercel.json"
-      instructions: |
-        Verify that:
-        - The file is valid JSON.
-        - SPA fallback rewrite rules (routing paths to `/index.html`) are preserved.
-        - `git.deploymentEnabled.main` and `git.deploymentEnabled.dev` remain `false` so automatic deployments stay disabled.
-chat:
-  auto_reply: true
+      - "^main$"
+    labels:
+      - "!wip"
+
+  output:
+    summary:
+      placement: description
+
+fun:
+  tone_instructions: >-
+    Concise, technical reviews for a React 19 + Vite 8 + Redux Toolkit +
+    Tailwind 4 + Socket.io SPA. Flag hook bugs, Socket listener leaks, exposed
+    env vars, auth/token risks, and missing loading/error states. No lint
+    nitpicks.

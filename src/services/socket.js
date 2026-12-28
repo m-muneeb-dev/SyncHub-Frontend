@@ -14,9 +14,19 @@ const getSocketUrl = () => {
     }
 }
 
+const getSocketAuth = () => {
+    try {
+        const token = localStorage.getItem('token')
+        return token ? { token } : {}
+    } catch {
+        return {}
+    }
+}
+
 export const socket = io(getSocketUrl(), {
     withCredentials: true,
     autoConnect: false,
+    auth: (cb) => cb(getSocketAuth()),
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 1000,
@@ -25,12 +35,10 @@ export const socket = io(getSocketUrl(), {
 
 /**
  * Connect the authenticated user's socket.
- * Sends localStorage token in `auth` if present, while also relying on httpOnly cookies.
+ * Dynamic `auth` reads the latest localStorage token on every connect/reconnect,
+ * while also relying on httpOnly cookies via `withCredentials: true`.
  */
 export const connectSocket = () => {
-    const token = localStorage.getItem('token')
-    socket.auth = token ? { token } : {}
-
     if (!socket.connected) {
         socket.connect()
     }

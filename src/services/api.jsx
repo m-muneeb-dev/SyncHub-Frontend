@@ -17,9 +17,13 @@ const api = axios.create({
 // Attach Bearer token as fallback when browsers block cross-origin HttpOnly cookies
 api.interceptors.request.use(
     (config) => {
-        const token = localStorage.getItem('token')
-        if (token) {
-            config.headers.Authorization = `Bearer ${token}`
+        try {
+            const token = localStorage.getItem('token')
+            if (token) {
+                config.headers.Authorization = `Bearer ${token}`
+            }
+        } catch {
+            // Ignore storage access errors
         }
         return config
     },
@@ -41,7 +45,12 @@ api.interceptors.response.use(
         const isPublicAuthRequest = PUBLIC_AUTH_PATHS.some((path) => requestUrl.includes(path))
 
         if (error.response?.status === 401 && !isPublicAuthRequest) {
-            localStorage.removeItem('user')
+            try {
+                localStorage.removeItem('user')
+                localStorage.removeItem('token')
+            } catch {
+                // Ignore storage access errors
+            }
             if (storeRef) {
                 storeRef.dispatch({ type: 'auth/logout' })
             }
